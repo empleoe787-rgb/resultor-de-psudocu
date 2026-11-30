@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Juan Rogelio Rodriguez Osuna - Resolutor de Sudoku</title>
+  <!-- Carga de Tailwind CSS y fuente Inter -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    /* Estilos CSS3 personalizados para la cuadrícula de Sudoku y transiciones */
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+
+    .sudoku-grid {
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      border: 3px solid #1e293b;
+      background-color: #94a3b8;
+      gap: 1px;
+      aspect-ratio: 1 / 1;
+      border-radius: 10px;
+      overflow: hidden;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+    }
+
+    .sudoku-cell {
+      width: 100%;
+      height: 100%;
+      border: none;
+      text-align: center;
+      font-size: clamp(1rem, 4vw, 1.35rem);
+      font-weight: 700;
+      background-color: #ffffff;
+      color: #0f172a;
+      outline: none;
+      padding: 0;
+      transition: background-color 0.15s ease, color 0.15s ease, transform 0.1s ease;
+      caret-color: #2563eb;
+    }
+
+    .sudoku-cell:focus {
+      background-color: #fef9c3;
+      box-shadow: inset 0 0 0 2px #eab308;
+    }
+
+    /* Números fijos o iniciales */
+    .sudoku-cell.fija {
+      background-color: #e2e8f0;
+      color: #0f172a;
+    }
+
+    .sudoku-cell.fija:focus {
+      background-color: #fde68a;
+    }
+
+    /* Números calculados por el algoritmo en azul */
+    .sudoku-cell.resuelta {
+      background-color: #eff6ff;
+      color: #1d4ed8;
+    }
+
+    /* Resaltado temporal de celdas en conflicto */
+    .sudoku-cell.conflicto {
+      background-color: #fee2e2 !important;
+      color: #b91c1c !important;
+    }
+
+    /* Separadores gruesos cada 3 columnas y 3 filas */
+    .borde-derecho {
+      border-right: 3px solid #1e293b;
+    }
+
+    .borde-inferior {
+      border-bottom: 3px solid #1e293b;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-gradient-to-br from-slate-100 via-slate-50 to-blue-50 text-slate-900 flex items-center justify-center p-4 sm:p-6">
+
+  <!-- Contenedor principal centrado y responsivo -->
+  <main class="w-full max-w-md bg-white rounded-2xl shadow-xl border border-slate-200/80 p-5 sm:p-7 text-center">
+    
+    <!-- Encabezado con el autor y subtítulo solicitados -->
+    <header class="mb-5">
+      <div class="inline-flex items-center justify-center px-3 py-1 mb-2 text-xs font-semibold tracking-wider text-blue-700 uppercase bg-blue-50 rounded-full border border-blue-100">
+        Algoritmo Backtracking
+      </div>
+      <h1 class="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+        Juan Rogelio Rodriguez Osuna
+      </h1>
+      <p class="text-sm sm:text-base font-medium text-slate-500 mt-1">
+        Resolutor de Sudoku
+      </p>
+    </header>
+
+    <!-- Tablero interactivo de 9x9 -->
+    <section aria-label="Tablero de Sudoku 9 por 9" class="w-full max-w-[396px] mx-auto mb-5">
+      <div id="tablero" class="sudoku-grid" role="grid"></div>
+    </section>
+
+    <!-- Leyenda visual -->
+    <div class="flex items-center justify-center gap-4 text-xs text-slate-500 mb-5">
+      <span class="flex items-center gap-1.5">
+        <span class="w-3 h-3 rounded-sm bg-slate-200 border border-slate-400 inline-block"></span>
+        Inicial / Fijo
+      </span>
+      <span class="flex items-center gap-1.5">
+        <span class="w-3 h-3 rounded-sm bg-blue-50 border border-blue-400 inline-block"></span>
+        Resuelto
+      </span>
+    </div>
+
+    <!-- Botones de acción -->
+    <nav aria-label="Controles del tablero" class="grid grid-cols-3 gap-2.5 sm:gap-3 mb-4">
+      <button
+        type="button"
+        id="btnResolver"
+        class="py-3 px-2 sm:px-4 rounded-xl font-semibold text-sm text-white bg-blue-600 hover:bg-blue-700 active:scale-[0.98] shadow-sm transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-1"
+      >
+        Resolver
+      </button>
+      <button
+        type="button"
+        id="btnCargar"
+        class="py-3 px-2 sm:px-4 rounded-xl font-semibold text-sm text-white bg-teal-600 hover:bg-teal-700 active:scale-[0.98] shadow-sm transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-1"
+      >
+        Cargar Imagen
+      </button>
+      <button
+        type="button"
+        id="btnLimpiar"
+        class="py-3 px-2 sm:px-4 rounded-xl font-semibold text-sm text-slate-700 bg-slate-200 hover:bg-slate-300 active:scale-[0.98] shadow-sm transition-all cursor-pointer focus:outline-none focus:ring-2 focus:ring-slate-400 focus:ring-offset-1"
+      >
+        Limpiar
+      </button>
+    </nav>
+
+    <!-- Área de mensajes de estado en español -->
+    <div
+      id="mensajeEstado"
+      role="status"
+      aria-live="polite"
+      class="min-h-[2.5rem] flex items-center justify-center px-3 py-2 rounded-xl text-xs sm:text-sm font-medium bg-slate-50 text-slate-600 border border-slate-200/70 transition-colors"
+    >
+      Tablero inicial cargado. Listo para resolver.
+    </div>
+  </main>
+
+  <script>
+    // Matriz inicial exacta proporcionada en el ejercicio (0 = celda vacía)
+    const SUDOKU_INICIAL = [
+      [9, 8, 5, 4, 0, 1, 0, 0, 0],
+      [0, 0, 0, 0, 3, 0, 0, 0, 0],
+      [1, 0, 6, 0, 0, 0, 0, 0, 0],
+      [0, 0, 0, 5, 0, 0, 0, 0, 0],
+      [4, 0, 2, 0, 0, 9, 0, 0, 3],
+      [0, 9, 0, 0, 6, 3, 4, 0, 0],
+      [0, 6, 0, 0, 1, 0, 0, 0, 0],
+      [0, 0, 0, 3, 0, 6, 0, 0, 5],
+      [2, 0, 0, 0, 8, 0, 0, 0, 1]
+    ];
+
+    const contenedorTablero = document.getElementById("tablero");
+    const mensajeEstado = document.getElementById("mensajeEstado");
+    const celdas = [];
+
+    /**
+     * Actualiza el mensaje de estado con estilos semánticos según el tipo.
+     * @param {string} texto - Mensaje a mostrar al usuario.
+     * @param {"info"|"exito"|"error"} tipo - Categoría visual del mensaje.
+     */
+    function actualizarMensaje(texto, tipo = "info") {
+      mensajeEstado.textContent = texto;
+      mensajeEstado.className =
+        "min-h-[2.5rem] flex items-center justify-center px-3 py-2 rounded-xl text-xs sm:text-sm font-medium border transition-colors ";
+
+      if (tipo === "error") {
+        mensajeEstado.className += "bg-red-50 text-red-700 border-red-200";
+      } else if (tipo === "exito") {
+        mensajeEstado.className += "bg-emerald-50 text-emerald-700 border-emerald-200";
+      } else {
+        mensajeEstado.className += "bg-slate-50 text-slate-600 border-slate-200/70";
+      }
+    }
+
+    /**
+     * Genera dinámicamente las 81 entradas del tablero de 9x9 con navegación por teclado
+     * y validación estricta de dígitos del 1 al 9.
+     */
+    function inicializarCuadricula() {
+      contenedorTablero.innerHTML = "";
+      celdas.length = 0;
+
+      for (let fila = 0; fila < 9; fila++) {
+        const filaInputs = [];
+        for (let col = 0; col < 9; col++) {
+          const input = document.createElement("input");
+          input.type = "text";
+          input.inputMode = "numeric";
+          input.maxLength = 1;
+          input.autocomplete = "off";
+          input.className = "sudoku-cell";
+          input.setAttribute("aria-label", `Fila ${fila + 1}, Columna ${col + 1}`);
+
+          // Bordes gruesos cada 3 columnas y cada 3 filas
+          if (col === 2 || col === 5) input.classList.add("borde-derecho");
+          if (fila === 2 || fila === 5) input.classList.add("borde-inferior");
+
+          // Validación de entrada: solo permite un dígito del 1 al 9 o vacío
+          input.addEventListener("input", () => {
+            limpiarConflictosVisuales();
+            const soloDigito = input.value.replace(/[^1-9]/g, "").slice(0, 1);
+            input.value = soloDigito;
+            input.classList.remove("fija", "resuelta");
+            actualizarMensaje("Editando tablero manualmente...", "info");
+          });
+
+          // Navegación cómoda con teclas de flecha
+          input.addEventListener("keydown", (e) => {
+            let nf = fila;
+            let nc = col;
+            if (e.key === "ArrowUp" && fila > 0) nf--;
+            else if (e.key === "ArrowDown" && fila < 8) nf++;
+            else if (e.key === "ArrowLeft" && col > 0) nc--;
+            else if (e.key === "ArrowRight" && col < 8) nc++;
+            else return;
+
+            e.preventDefault();
+            celdas[nf][nc].focus();
+            celdas[nf][nc].select();
+          });
+
+          contenedorTablero.appendChild(input);
+          filaInputs.push(input);
+        }
+        celdas.push(filaInputs);
+      }
+    }
+
+    /**
+     * Elimina cualquier marca de error visual en las celdas.
+     */
+    function limpiarConflictosVisuales() {
+      for (let f = 0; f < 9; f++) {
+        for (let c = 0; c < 9; c++) {
+          celdas[f][c].classList.remove("conflicto");
+        }
+      }
+    }
+
+    /**
+     * Carga una matriz de 9x9 en el tablero marcando los números distintos de 0 como fijos.
+     * @param {number[][]} matriz
+     */
+    function cargarMatrizEnTablero(matriz) {
+      limpiarConflictosVisuales();
+      for (let f = 0; f < 9; f++) {
+        for (let c = 0; c < 9; c++) {
+          const valor = matriz[f][c];
+          const input = celdas[f][c];
+          input.classList.remove("fija", "resuelta");
+          if (valor >= 1 && valor <= 9) {
+            input.value = String(valor);
+            input.classList.add("fija");
+          } else {
+            input.value = "";
+          }
+        }
+      }
+      actualizarMensaje("Sudoku inicial de la imagen restaurado.", "info");
+    }
+
+    /**
+     * Vacía todas las celdas del tablero.
+     */
+    function limpiarTablero() {
+      limpiarConflictosVisuales();
+      for (let f = 0; f < 9; f++) {
+        for (let c = 0; c < 9; c++) {
+          const input = celdas[f][c];
+          input.value = "";
+          input.classList.remove("fija", "resuelta");
+        }
+      }
+      actualizarMensaje("Tablero vacío. Ingresa números del 1 al 9 o carga la imagen.", "info");
+    }
+
+    /**
+     * Lee el estado actual del DOM y devuelve una matriz numérica de 9x9.
+     * @returns {number[][]}
+     */
+    function obtenerMatrizActual() {
+      const matriz = [];
+      for (let f = 0; f < 9; f++) {
+        const fila = [];
+        for (let c = 0; c < 9; c++) {
+          const texto = celdas[f][c].value.trim();
+          fila.push(/^[1-9]$/.test(texto) ? Number(texto) : 0);
+        }
+        matriz.push(fila);
+      }
+      return matriz;
+    }
+
+    /**
+     * Verifica si colocar 'num' en (fila, col) cumple las reglas del Sudoku.
+     */
+    function esNumeroValido(tablero, fila, col, num) {
+      for (let i = 0; i < 9; i++) {
+        if (tablero[fila][i] === num || tablero[i][col] === num) {
+          return false;
+        }
+      }
+
+      const inicioFila = Math.floor(fila / 3) * 3;
+      const inicioCol = Math.floor(col / 3) * 3;
+      for (let f = inicioFila; f < inicioFila + 3; f++) {
+        for (let c = inicioCol; c < inicioCol + 3; c++) {
+          if (tablero[f][c] === num) {
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    /**
+     * Valida que el tablero ingresado no contenga números repetidos en filas, columnas o bloques 3x3.
+     * Marca visualmente las celdas en conflicto si existen.
+     * @returns {boolean}
+     */
+    function validarTableroInicial(tablero) {
+      limpiarConflictosVisuales();
+      let sinConflictos = true;
+
+      for (let f = 0; f < 9; f++) {
+        for (let c = 0; c < 9; c++) {
+          const num = tablero[f][c];
+          if (num !== 0) {
+            tablero[f][c] = 0;
+            if (!esNumeroValido(tablero, f, c, num)) {
+              celdas[f][c].classList.add("conflicto");
+              sinConflictos = false;
+            }
+            tablero[f][c] = num;
+          }
+        }
+      }
+      return sinConflictos;
+    }
+
+    /**
+     * Algoritmo recursivo de backtracking para resolver el Sudoku.
+     * @param {number[][]} tablero
+     * @returns {boolean}
+     */
+    function resolverPorBacktracking(tablero) {
+      for (let f = 0; f < 9; f++) {
+        for (let c = 0; c < 9; c++) {
+          if (tablero[f][c] === 0) {
+            for (let num = 1; num <= 9; num++) {
+              if (esNumeroValido(tablero, f, c, num)) {
+                tablero[f][c] = num;
+                if (resolverPorBacktracking(tablero)) {
+                  return true;
+                }
+                tablero[f][c] = 0;
+              }
+            }
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    /**
+     * Ejecuta la validación y resolución completa del tablero al pulsar "Resolver".
+     */
+    function ejecutarResolucion() {
+      const tablero = obtenerMatrizActual();
+
+      if (!validarTableroInicial(tablero)) {
+        actualizarMensaje(
+          "Conflicto detectado: hay números repetidos en la misma fila, columna o bloque 3x3.",
+          "error"
+        );
+        return;
+      }
+
+      // Guardamos qué celdas tenían valores iniciales antes de resolver
+      const celdasIniciales = tablero.map((fila) => fila.map((valor) => valor !== 0));
+
+      const inicioTiempo = performance.now();
+      const tieneSolucion = resolverPorBacktracking(tablero);
+      const duracionMs = (performance.now() - inicioTiempo).toFixed(1);
+
+      if (tieneSolucion) {
+        for (let f = 0; f < 9; f++) {
+          for (let c = 0; c < 9; c++) {
+            const input = celdas[f][c];
+            input.value = String(tablero[f][c]);
+            input.classList.remove("fija", "resuelta", "conflicto");
+            if (celdasIniciales[f][c]) {
+              input.classList.add("fija");
+            } else {
+              input.classList.add("resuelta");
+            }
+          }
+        }
+        actualizarMensaje(`¡Sudoku resuelto con éxito en ${duracionMs} ms!`, "exito");
+      } else {
+        actualizarMensaje("Este tablero de Sudoku no tiene una solución válida.", "error");
+      }
+    }
+
+    // Asignación de eventos a los botones
+    document.getElementById("btnResolver").addEventListener("click", ejecutarResolucion);
+    document.getElementById("btnCargar").addEventListener("click", () => cargarMatrizEnTablero(SUDOKU_INICIAL));
+    document.getElementById("btnLimpiar").addEventListener("click", limpiarTablero);
+
+    // Arranque inicial
+    inicializarCuadricula();
+    cargarMatrizEnTablero(SUDOKU_INICIAL);
+  </script>
+</body>
+</html>
